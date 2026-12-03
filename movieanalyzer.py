@@ -8,6 +8,15 @@ import sklearn as sk
 maindata = pd.read_csv('https://raw.githubusercontent.com/victoramsantos/netflix-backend/master/movie-scraper/resources/dataset/IMDB-Movie-Data.csv')
 maindata = maindata.drop(columns=['Unnamed: 12'])
 
+# other stuff to add
+#Visualize movie details
+#Provide a vote option to like movies
+#Provide a reminder list of movies
+#List and save watched movies
+
+#IMDB data from 2006 to 2016
+# also check data and grmamar and stuff
+
 #temp dataframe for whatever search they are doing now
 df = maindata.copy()
 
@@ -23,6 +32,7 @@ startmenuopt = ["\n--- MAIN MENU ---\n"
                 #sklearn to recommend 5 movies after they choose 3 that they liked, maybe more moviesthan 3 for accuracy idk
                 "5 - Graphic Representations\n"
                 # yeah ill make some grpahs yeah yeah 
+                "6 - Liked & Saved Movies \n"
                 "Q - Quit\n"]
 
 startmenushowing = False
@@ -96,12 +106,14 @@ def search_movies():
                 print(f"Filtered by {col} containing '{query}'. {len(df)} matches left.")
         elif choice in num_cols:
             col = num_cols[choice]
-            print(f"\nFiltering by {col}. Separate with spaces. Examples: '> 8.0', '< 120', '= 2016', or '2010-2015'")
+            print(f"\nFiltering by {col}. Separate condition with spaces. Examples: '> 8.0', '< 120', '= 2016', or '2010-2015'")
             expr = input(f"Enter condition for {col}: ").strip()
             try:
-                if "-" in expr and not expr.startswith("-"):
-                    low, high = map(float, expr.split("-"))
-                    df = df[(df[col] >= low) & (df[col] <= high)]
+                s = expr.strip()
+                if "-" in s[1:]:
+                    idx = s.index("-", 1)
+                    low, high = sorted((float(s[:idx]), float(s[idx + 1:])))
+                    df = df[pd.to_numeric(df[col], errors="coerce").between(low, high)]
                 elif expr.startswith(">="):
                     val = float(expr[2:].strip())
                     df = df[df[col] >= val]
@@ -127,7 +139,122 @@ def search_movies():
             print("Invalid option. Please try again.")
 
 def top_movies():
-    print("\nTop Movies feature coming son...")
+    global df
+    df = maindata.copy()
+
+    while True:
+        print("\n--- TOP MOVIES ---")
+        print("1 - IMDb Ranking")
+        print("2 - Highest Rated")
+        print("3 - Most Popular (Votes)")
+        print("4 - Highest Revenue")
+        print("5 - Highest Metascore")
+        print("6 - Newest Movies")
+        print("7 - Longest Movies")
+        print("8 - Best Overall (Bayesian Rating)")
+        print("9 - Best Directors")
+        print("10 - Best Movies by Genre")
+        print("11 - Best Movies by Year")
+        print("V - View results")
+        print("R - Reset")
+        print("B - Back to Main Menu")
+
+        whichone = input("\nChoose an option: ").strip().upper()
+
+        if whichone == "B":
+            break
+        elif whichone == "R":
+            df = maindata.copy()
+            print("Results reset!")
+        elif whichone in ["1", "2", "3", "4", "5", "6", "7", "8"]:
+            sort_options = {
+                "1": ("Rank", True),
+                "2": ("Rating", False),
+                "3": ("Votes", False),
+                "4": ("Revenue (Millions)", False),
+                "5": ("Metascore", False),
+                "6": ("Year", False),
+                "7": ("Runtime (Minutes)", False)}
+
+            if whichone == "8":
+                temp = df.copy()
+                temp["Rating"] = pd.to_numeric(temp["Rating"], errors="coerce")
+                temp["Votes"] = pd.to_numeric(temp["Votes"], errors="coerce")
+                temp = temp.dropna(subset=["Rating", "Votes"])
+                C = temp["Rating"].mean()
+                m = temp["Votes"].quantile(0.75)
+                v = temp["Votes"]
+                R = temp["Rating"]
+                temp["Overall Score"] = ((v / (v + m)) * R +(m / (v + m)) * C)
+                df = temp.sort_values("Overall Score",ascending=False)
+            else:
+                col, ascending = sort_options[whichone]
+                df[col] = pd.to_numeric(df[col], errors="coerce")
+                df = df.dropna(subset=[col])
+                df = df.sort_values(col,ascending=ascending)
+
+            amount = input("\nHow many movies would you like to see? (Default 10): ").strip()
+            try:
+                amount = int(amount) if amount else 10
+                if amount <= 0:
+                    raise ValueError
+            except ValueError:
+                print("Invalid number. Using 10.")
+                amount = 10
+
+            print(f"\nShowing top {min(amount, len(df))} movies:")
+            display_cols = ["Rank", "Title", "Year", "Genre","Rating", "Votes", "Revenue (Millions)","Metascore"]
+            if whichone == "8":
+                display_cols = display_cols + ["Overall Score"]
+            print(df[display_cols].head(amount).to_string(index=False))
+        elif whichone == "9":
+            directors = df.copy()
+            directors["Rating"] = pd.to_numeric(directors["Rating"], errors="coerce")
+            directors["Votes"] = pd.to_numeric(directors["Votes"], errors="coerce")
+            directors = directors.dropna(subset=["Director", "Rating"])
+            director_stats = directors.groupby("Director").agg(Average_Rating=("Rating", "mean"),Movie_Count=("Title", "count"),Total_Votes=("Votes", "sum")).reset_index()
+            director_stats = director_stats[director_stats["Movie_Count"] >= 3]
+            director_stats = director_stats.sort_values("Average_Rating",ascending=False)
+            print("\n--- BEST DIRECTORS ---")
+            print(director_stats.head(15).to_string(index=False))
+        elif whichone == "10":
+            print("\nAvailable Genres:")
+            genres = sorted(set(genre.strip()
+                for genre_list in df["Genre"].dropna()
+                for genre in genre_list.split(",")))
+            for genre in genres:
+                print(genre)
+            selected_genre = input("\nEnter a genre: ").strip()
+            genre_map = {g.lower(): g for g in genres}
+            if selected_genre.lower() in genre_map:
+                exact_genre = genre_map[selected_genre.lower()]
+                df = df[df["Genre"].fillna("").apply(lambda x: exact_genre in [g.strip() for g in x.split(",")])]
+                df["Rating"] = pd.to_numeric(df["Rating"], errors="coerce")
+                df = df.sort_values("Rating", ascending=False)
+                print(f"\nTop {exact_genre} Movies:")
+                print(df[["Title", "Year", "Rating", "Votes"]].head(10).to_string(index=False))
+            else:
+                print("Invalid genre.")
+        elif whichone == "11":
+            years = sorted(pd.to_numeric(df["Year"], errors="coerce").dropna().astype(int).unique())
+            print("\nAvailable Years:")
+            print(years)
+            selected_year = input("\nEnter a year ").strip()
+            if selected_year.isdigit() and int(selected_year) in years:
+                df = df[pd.to_numeric(df["Year"], errors="coerce") == int(selected_year)]
+                df["Rating"] = pd.to_numeric(df["Rating"], errors="coerce")
+                df = df.sort_values("Rating", ascending=False)
+                print(f"\nTop Movies of {selected_year}:")
+                print(df[["Title", "Genre", "Rating", "Votes"]].head(10).to_string(index=False))
+            else:
+                print("Invalid year.")
+        elif whichone == "V":
+            if df.empty:
+                print("\nNo movies to display.")
+            else:
+                print(df.head(15).to_string(index=False))
+        else:
+            print("Invalid option. Please try again.")
 
 def featured_movies():
     print("\ncoming soon...")
@@ -137,6 +264,9 @@ def recommendations():
 
 def graphic_representations():
     print("\nblehhhhhh")
+
+def likedsavedmovies():
+    print("\n soon")
 
 def menu():
     while True:
@@ -153,6 +283,8 @@ def menu():
             recommendations()
         elif whichone == "5":
             graphic_representations()
+        elif whichone =="6":
+            likedsavedmovies()
         elif whichone == "Q":
             print("Shutting down... Have a nice day!")
             sys.exit(0)
@@ -160,3 +292,4 @@ def menu():
             print("Invalid option. Please enter a number from 1-5 or Q.")
 
 menu()
+
