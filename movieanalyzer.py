@@ -4,6 +4,7 @@ import pandas as pd
 import matplotlib as plt
 import seaborn as sns
 import sklearn as sk
+import random
 
 maindata = pd.read_csv('https://raw.githubusercontent.com/victoramsantos/netflix-backend/master/movie-scraper/resources/dataset/IMDB-Movie-Data.csv')
 maindata = maindata.drop(columns=['Unnamed: 12'])
@@ -19,6 +20,9 @@ maindata = maindata.drop(columns=['Unnamed: 12'])
 
 #temp dataframe for whatever search they are doing now
 df = maindata.copy()
+liked_movies = []
+disliked_movies = []
+
 
 #categories
 #Rank,Title,Genre,Description,Director,Actors,Year,Runtime (Minutes),Rating,Votes,Revenue (Millions),Metascore
@@ -28,11 +32,12 @@ startmenuopt = ["\n--- MAIN MENU ---\n"
                 "2 - Top movies (by revenue, metascore, or other options)\n"
                 "3 - Featured movies\n"
                 #i gotta make a set of featured movies to cycle through randomly along with my comments on it ill do it later
-                "4 - Recommendations\n"
+                "4 - Recommendations for you\n"
                 #sklearn to recommend 5 movies after they choose 3 that they liked, maybe more moviesthan 3 for accuracy idk
                 "5 - Graphic Representations\n"
                 # yeah ill make some grpahs yeah yeah 
                 "6 - Liked & Saved Movies \n"
+                "7 - Like/Dislike Movies\n"
                 "Q - Quit\n"]
 
 startmenushowing = False
@@ -256,8 +261,55 @@ def top_movies():
         else:
             print("Invalid option. Please try again.")
 
+def vote_movie():
+    print("\n--- LIKE / DISLIKE MOVIES ---")
+    title = input("Enter the movie title: ").strip()
+    match = maindata[maindata["Title"].str.contains(title, case=False, na=False)]
+    if match.empty:
+        print("Movie not found!")
+        return
+    print(match[["Title", "Year", "Rating"]].head(10).to_string(index=False))
+    selected = input("\nEnter the exact movie title you want to rate: ").strip()
+    movie = maindata[maindata["Title"].str.lower() == selected.lower()]
+
+    if movie.empty:
+        print("Invalid movie title!")
+        return
+    choice = input("L - Like | D - Dislike: ").strip().upper()
+    movie_title = movie.iloc[0]["Title"]
+    if choice == "L":
+        if movie_title not in liked_movies:
+            liked_movies.append(movie_title)
+        if movie_title in disliked_movies:
+            disliked_movies.remove(movie_title)
+        print(f"You liked {movie_title}, nice choice!")
+    elif choice == "D":
+        if movie_title not in disliked_movies:
+            disliked_movies.append(movie_title)
+        if movie_title in liked_movies:
+            liked_movies.remove(movie_title)
+        print(f"You disliked {movie_title}")
+    else:
+        print("Invalid choice!")
+
 def featured_movies():
-    print("\ncoming soon...")
+    featuredlist = [
+        # i dont watch much movies :( gimme recs
+        "Wonka! - One of the only - and thus one of the best musicals I've seen! A whole new take on Charlie and the chocolate family as a charming prequel.",
+        "Trolls - The songs might be overdone, but it's still a pretty good movie. Glitter, hugs, and aggressive positivity makes it a fever dream fueled by sugar and pop music.",
+        "Suicide Qquad - What happens when the government decides that hiring actual supervillains is a totally normal, safe decision.",
+        "The Secret Life of Pets - Proof that your pet isn't just sleeping when you leave the house; they're busy surviving an underground animal gang",
+        "Moana - A teenager teams up with a narcissistic demigod with tattoos to fix an ancient curse across the ocean.",
+        "Guardians of the Galaxy - A group of space misfits, including a talking raccoon and a walking tree, accidentally save the universe.",
+        "Minions - A classic, where a buncha little yellow tic-tacs speaking gibberish aggressively fail at working for history's worst villains.",
+        "Resident Evil - A retake of some games I've heard are good. It's a basic reminder that big pharma experiments never end well, especially when zombies and laser hallways get involved.",
+        "Pirates of the Caribbean - A perpetually drunk, slay, eyeliner-wearing pirate somehow stumbles his way out of every impossible trap on the high seas.",
+        "Zootopia - Despite the ... reputation that it garners, it's a top movie for kids for a reason. An overly optimistic bunny cop and a con-artist fox solve a city conspiracy.",
+        "Finding Dory - A forgetful fish (not metaphorical) goes looking for her parents and somehow convinces a grumpy octopus to drive a truck."]
+
+    result = random.sample(featuredlist, 5)
+    for i in result:
+        print(i)
 
 def recommendations():
     print("\ncoming")
@@ -266,7 +318,17 @@ def graphic_representations():
     print("\nblehhhhhh")
 
 def likedsavedmovies():
-    print("\n soon")
+    print("\n--- YOUR MOVIES ---")
+    print("\nLIKED MOVIES:")
+    if liked_movies:
+        print("\n".join(liked_movies))
+    else:
+        print("No liked movies yet!")
+    print("\nDISLIKED MOVIES:")
+    if disliked_movies:
+        print("\n".join(disliked_movies))
+    else:
+        print("No disliked movies yet!")
 
 def menu():
     while True:
@@ -285,8 +347,10 @@ def menu():
             graphic_representations()
         elif whichone =="6":
             likedsavedmovies()
+        elif whichone == "7":
+            vote_movie()
         elif whichone == "Q":
-            print("Shutting down... Have a nice day!")
+            print("Quitting... Have a nice day!")
             sys.exit(0)
         else:
             print("Invalid option. Please enter a number from 1-5 or Q.")
