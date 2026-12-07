@@ -1,19 +1,21 @@
 import sys
 import numpy as np
 import pandas as pd
-import matplotlib as plt
+import matplotlib.pyplot as plt
 import seaborn as sns
 import sklearn as sk
 import random
 
 maindata = pd.read_csv('https://raw.githubusercontent.com/victoramsantos/netflix-backend/master/movie-scraper/resources/dataset/IMDB-Movie-Data.csv')
 maindata = maindata.drop(columns=['Unnamed: 12'])
+numeric_cols = ["Rank", "Year","Runtime (Minutes)", "Rating","Votes", "Revenue (Millions)",  "Metascore"]
+
+for col in numeric_cols:
+    maindata[col] = pd.to_numeric(maindata[col], errors="coerce")
 
 # other stuff to add
-#Visualize movie details
-#Provide a vote option to like movies
-#Provide a reminder list of movies
-#List and save watched movies
+#recommended movies based on liked movies
+#make a pipeline or whatever and also run a classification/knn/kmeans/regression?
 
 #IMDB data from 2006 to 2016
 # also check data and grmamar and stuff
@@ -36,8 +38,8 @@ startmenuopt = ["\n--- MAIN MENU ---\n"
                 #sklearn to recommend 5 movies after they choose 3 that they liked, maybe more moviesthan 3 for accuracy idk
                 "5 - Graphic Representations\n"
                 # yeah ill make some grpahs yeah yeah 
-                "6 - Liked & Saved Movies \n"
-                "7 - Like/Dislike Movies\n"
+                "6 - Your Liked & Saved Movies \n"
+                "7 - Go Like/Dislike Movies\n"
                 "Q - Quit\n"]
 
 startmenushowing = False
@@ -295,9 +297,9 @@ def vote_movie():
 def featured_movies():
     featuredlist = [
         # i dont watch much movies :( gimme recs
-        "Wonka! - One of the only - and thus one of the best musicals I've seen! A whole new take on Charlie and the chocolate family as a charming prequel.",
+        "Wonka! - One of the only - and thus one of the best musicals I've seen! A whole new take on Charlie and the Chocolate Factory as a charming prequel.",
         "Trolls - The songs might be overdone, but it's still a pretty good movie. Glitter, hugs, and aggressive positivity makes it a fever dream fueled by sugar and pop music.",
-        "Suicide Qquad - What happens when the government decides that hiring actual supervillains is a totally normal, safe decision.",
+        "Suicide Squad - What happens when the government decides that hiring actual supervillains is a totally normal, safe decision.",
         "The Secret Life of Pets - Proof that your pet isn't just sleeping when you leave the house; they're busy surviving an underground animal gang",
         "Moana - A teenager teams up with a narcissistic demigod with tattoos to fix an ancient curse across the ocean.",
         "Guardians of the Galaxy - A group of space misfits, including a talking raccoon and a walking tree, accidentally save the universe.",
@@ -315,7 +317,126 @@ def recommendations():
     print("\ncoming")
 
 def graphic_representations():
-    print("\nblehhhhhh")
+    charts = maindata.copy()
+    numeric_cols = ["Year", "Rating", "Revenue (Millions)", "Runtime (Minutes)", "Votes", "Metascore"]
+    for col in numeric_cols:
+        charts[col] = pd.to_numeric(charts[col], errors="coerce")
+    while True:
+        print("\n--- GRAPHIC REPRESENTATIONS ---")
+        print("1 - Movies Released Per Year")
+        print("2 - Average IMDb Rating Per Year")
+        print("3 - Most Popular Genres")
+        print("4 - IMDb Rating Distribution")
+        print("5 - Revenue vs IMDb Rating")
+        print("6 - Top 10 Highest-Grossing Movies")
+        print("7 - Movie Runtime Distribution")
+        print("8 - Votes vs IMDb Rating")
+        print("9 - Rating and Revenue Trends (2006-2016)")
+        print("10 - View All Statistics")
+        print("B - Back to Main Menu")
+        choice = input("\nChoose a graph: ").strip().capitalize()
+        if choice == "B":
+            break
+        elif choice == "1":
+            movies_per_year = charts["Year"].value_counts().sort_index()
+            plt.figure(figsize=(10, 5))
+            sns.lineplot(x=movies_per_year.index, y=movies_per_year.values, marker="o")
+            plt.title("Movies Released Per Year")
+            plt.xlabel("Year")
+            plt.ylabel("Number of Movies")
+            plt.grid(True, alpha=0.3)
+            plt.tight_layout()
+            plt.show()
+        elif choice == "2":
+            ratings_per_year = charts.groupby("Year")["Rating"].mean()
+            plt.figure(figsize=(10, 5))
+            sns.lineplot(x=ratings_per_year.index, y=ratings_per_year.values, marker="o", color="green")
+            plt.title("Average IMDb Rating Per Year")
+            plt.xlabel("Year")
+            plt.ylabel("Average Rating")
+            plt.ylim(0, 10)
+            plt.grid(True, alpha=0.3)
+            plt.tight_layout()
+            plt.show()
+        elif choice == "3":
+            genres = charts["Genre"].dropna().str.split(",").explode().str.strip()
+            genre_counts = genres.value_counts().head(10)
+            plt.figure(figsize=(10, 6))
+            sns.barplot(x=genre_counts.values, y=genre_counts.index, hue=genre_counts.index, palette="viridis", legend=False)
+            plt.title("Top 10 Most Common Genres")
+            plt.xlabel("Number of Movies")
+            plt.ylabel("Genre")
+            plt.tight_layout()
+            plt.show()
+        elif choice == "4":
+            plt.figure(figsize=(10, 5))
+            sns.histplot(charts["Rating"].dropna(), bins=15, kde=True, color="purple")
+            plt.title("IMDb Rating Distribution")
+            plt.xlabel("IMDb Rating")
+            plt.ylabel("Number of Movies")
+            plt.tight_layout()
+            plt.show()
+        elif choice == "5":
+            data = charts.dropna(subset=["Revenue (Millions)", "Rating"])
+            plt.figure(figsize=(10, 5))
+            sns.scatterplot(data=data, x="Rating", y="Revenue (Millions)", alpha=0.7)
+            plt.title("Movie Revenue vs IMDb Rating")
+            plt.xlabel("IMDb Rating")
+            plt.ylabel("Revenue (Millions)")
+            plt.tight_layout()
+            plt.show()
+        elif choice == "6":
+            top_revenue = charts.dropna(subset=["Revenue (Millions)"]).nlargest(10, "Revenue (Millions)")
+            plt.figure(figsize=(11, 6))
+            sns.barplot(data=top_revenue, x="Revenue (Millions)",y="Title", hue="Title",  palette="magma",legend=False)
+            plt.title("Top 10 Highest-Grossing Movies")
+            plt.xlabel("Revenue (Millions)")
+            plt.ylabel("Movie")
+            plt.tight_layout()
+            plt.show()
+        elif choice == "7":
+            plt.figure(figsize=(10, 5))
+            sns.histplot(charts["Runtime (Minutes)"].dropna(), bins=20, kde=True, color="orange")
+            plt.title("Movie Runtime Distribution")
+            plt.xlabel("Runtime (Minutes)")
+            plt.ylabel("Number of Movies")
+            plt.tight_layout()
+            plt.show()
+        elif choice == "8":
+            data = charts.dropna(subset=["Votes", "Rating"])
+            plt.figure(figsize=(10, 5))
+            sns.scatterplot(data=data, x="Votes", y="Rating", alpha=0.6, color="red")
+            plt.title("IMDb Votes vs Movie Rating")
+            plt.xlabel("Number of Votes")
+            plt.ylabel("IMDb Rating")
+            plt.tight_layout()
+            plt.show()
+        elif choice == "9":
+            yearly_stats = charts.groupby("Year").agg(Average_Rating=("Rating", "mean"),Average_Revenue=("Revenue (Millions)", "mean")).reset_index()
+            fig, ax1 = plt.subplots(figsize=(11, 6))
+            ax1.set_xlabel("Year")
+            ax1.set_ylabel("Average IMDb Rating", color="blue")
+            ax1.plot(yearly_stats["Year"], yearly_stats["Average_Rating"], marker="o", color="blue", label="Average Rating")
+            ax1.tick_params(axis="y", labelcolor="blue")
+            ax1.set_ylim(0, 10)
+            ax2 = ax1.twinx()
+            ax2.set_ylabel("Average Revenue (Millions)", color="green")
+            ax2.plot(yearly_stats["Year"], yearly_stats["Average_Revenue"], marker="s", color="green", label="Average Revenue")
+            ax2.tick_params(axis="y", labelcolor="green")
+            plt.title("IMDb Ratings and Movie Revenue (2006-2016)")
+            fig.legend(loc="upper center", bbox_to_anchor=(0.5, 0.92))
+            plt.tight_layout()
+            plt.show()
+        elif choice == "10":
+            print("\n--- DATASET STATISTICS ---")
+            print(f"Total movies: {len(charts)}")
+            print(f"Average rating: {charts['Rating'].mean():.2f}")
+            print(f"Highest rating: {charts['Rating'].max()}")
+            print(f"Average runtime: {charts['Runtime (Minutes)'].mean():.2f} minutes")
+            print(f"Average revenue: ${charts['Revenue (Millions)'].mean():.2f} million")
+            print(f"Total genres: {charts['Genre'].dropna().str.split(',').explode().str.strip().nunique()}")
+        else:
+            print("Invalid option. Please try again.")
 
 def likedsavedmovies():
     print("\n--- YOUR MOVIES ---")
@@ -350,7 +471,7 @@ def menu():
         elif whichone == "7":
             vote_movie()
         elif whichone == "Q":
-            print("Quitting... Have a nice day!")
+            print("Quitting... Have a nice day!     :)")
             sys.exit(0)
         else:
             print("Invalid option. Please enter a number from 1-5 or Q.")
